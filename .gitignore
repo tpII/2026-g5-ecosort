@@ -11,6 +11,11 @@ vision/runs/
 *.h5
 *.tflite
 !raspberry/modelo/*.tflite
+
+# vision — fotos propias del dataset (objetos/entorno real, tema de privacidad: quedan solo
+# locales, nunca en GitHub — ver BITACORA.md Semana 12/13 y el historial reescrito de la rama
+# vision/fotos-demo-urgente)
+vision/data/trashnet/*/demo_*.jpg
 eventos.db
 *.log
 
