@@ -4,6 +4,15 @@
 los 3 integrantes por el chat del equipo y las aprobaron. Eso cubre el vocabulario y el mapeo del modelo;
 la clase `ninguno` y la detección de la [ADR 0009](0009-deteccion-en-cascada-y-rechazo.md) se revisan aparte.
 
+**Nota (11/11/2026):** el punto que este ADR dejaba abierto para Mica ("revisar el mapeo `trash` →
+`organico`") se resuelve manteniéndolo **tal cual, de forma permanente**: `trash` (basura genérica sin
+equivalente propio en el producto) sigue mapeando a `organico`, igual que un evento `incierto`. No se sale
+a fotografiar un conjunto propio de "orgánico" como clase separada del modelo — un resto de comida y
+cualquier otro desecho sin categoría propia caen al mismo contenedor y se entrenan/reconocen igual. Esto
+no cambia el vocabulario de `schema/clases.json` (sigue habiendo 5 clases de producto), solo decide que no
+hace falta una sexta clase de *modelo* para "orgánico real" — confirmar con Micaela antes de dar por
+cerrado el ítem de `docs/validacion.md` que lo listaba como pendiente de fotos propias.
+
 ## Contexto
 
 La [ADR 0003](0003-mqtt-sqlite-como-contrato.md) decidió el *mecanismo* (MQTT + SQLite con un adapter)

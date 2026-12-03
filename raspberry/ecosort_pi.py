@@ -48,9 +48,13 @@ PARAMETROS = Parametros(
     umbral_quietud=0.02,   # antes 0.01: tolera algo más de temblor/ruido entre cuadro y cuadro
     frames_quietud=5,      # antes 8 (~1 s): ahora ~0.6 s a 8 fps nominales (la fps real puede ser menor)
     area_max=0.70,         # antes 0.60: no descarta por "tamaño" un objeto sostenido cerca de cámara
-    frames_ausente=4,      # antes 8: más rápido en notar que el objeto (y la mano) ya se fueron de
-                            # encima de la plataforma — con fps real por debajo del nominal, 8 cuadros
-                            # se sentían como ~10 s hasta poder analizar el siguiente objeto
+    frames_ausente=2,      # antes 4 (antes 8): sigue tardando en volver a estar listo (05/11, demo) —
+                            # bajado al mínimo razonable (menos que esto, un parpadeo de 1 cuadro ya
+                            # alcanzaría para dar por "retirado" algo que sigue ahí)
+    max_retiro=80,          # antes 240 (~30 s a 8 fps nominales): si el fondo cambió un poco mientras
+                            # se analizaba (luz, sombra de la mano) y frames_ausente nunca se completa
+                            # solo, este es el techo que fuerza a recalibrar el fondo y volver a quedar
+                            # libre — bajarlo acorta el peor caso de espera, no solo el camino normal
     # umbral_conf: 0.70 -> 0.55, TRADE-OFF EXPLÍCITO (29/10, ver BITACORA.md), no una mejora real de
     # confianza: con el modelo actual, la etiqueta más probable suele ser la correcta aunque quede
     # por debajo de 0.70, y hoy eso se pierde entero en orgánico. Bajarlo acepta más esos casos como

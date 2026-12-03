@@ -6,7 +6,7 @@
 - name: Instalar python3-venv y OpenCV del sistema
   become: true
   ansible.builtin.apt:
-    name: [python3-venv, python3-opencv]
+    name: [python3-venv, python3-opencv, python3-packaging]
     state: present
     update_cache: true
     cache_valid_time: 3600
