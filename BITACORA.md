@@ -160,3 +160,76 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   patrón horario, con auto-refresh. Cierra el pendiente de "arrancar el frontend" abierto desde la
   Semana 5, y de paso da la medición de pureza de orgánico que también venía pendiente desde
   entonces.
+
+## [2026-11-05] - Semana 11 (dataset propio y validación)
+
+### Avances del proyecto
+
+- **170 fotos propias sumadas al dataset** (`vision/data/trashnet/`), en dos rondas, sacadas con la
+  cámara real del detector (endpoint `/foto` de `ecosort_pi.py --video`):
+  - Ronda 1 (100 fotos, un objeto por clase): mejoró el test set, pero en pruebas en vivo con
+    objetos nuevos el modelo mostró *shortcut learning* (asociaba color/brillo con la clase en vez
+    del material).
+  - Ronda 2 (70 fotos, objetos deliberadamente distintos y "difíciles" por clase, elegidos para
+    cortar ese atajo): corrigió el síntoma — **10/10 aciertos** en la validación cualitativa
+    dirigida, incluidos los tres casos elegidos a propósito por tener color/brillo engañoso.
+- **Primera validación empírica documentada** (`docs/validacion.md`, entregable de noviembre):
+  metodología, *split* reproducible (semilla 123), matriz de confusión
+  (`docs/validacion/confusion_matrix.png`) y comparación contra el baseline de TrashNet puro.
+  Accuracy global: 79 % → **82,7 %**; la mejora más marcada es en `metal` (precisión 0,675 →
+  0,828). Entrenado con 8+8 épocas (no el default 15+15) por la restricción de tiempo de esta
+  entrega — pendiente repetir con el default completo.
+- Modelo actualizado en `raspberry/modelo/ecosort_int8.tflite` y `ecosort_fp32.tflite` con el
+  resultado de esta vuelta.
+- **Limitaciones que siguen abiertas**: `organico` y `ninguno` todavía sin fotos propias (TrashNet
+  no tiene esas clases); la "sesión del gracioso" (medir falsos con manos/caras/objetos raros)
+  sigue sin hacerse; las 170 fotos se sacaron en una sola sesión de luz/fondo, no capturan la
+  variedad de condiciones del uso real.
+
+## [2026-11-07 al 2026-11-11] - Semana 12 (demo con hardware en la Facultad)
+
+### Avances del proyecto
+
+- **Despliegue completo con Ansible contra una segunda Raspberry Pi** (provista por la cátedra en
+  la Facultad, red interna propia, distinta de la Pi del equipo): primera vez que el *playbook* se
+  corre contra un dispositivo recién inicializado de punta a punta.
+  - **Bug nuevo encontrado y resuelto**: el módulo `ansible.builtin.pip` fallaba
+    (`ModuleNotFoundError: No module named 'packaging'`) porque el Python del sistema de la Pi no
+    tenía esa librería. Se agregó `python3-packaging` a la tarea de `apt` de
+    `infra/ansible/tasks/entorno_python.yml` — afecta a cualquiera que aprovisione una Pi nueva
+    desde cero, no solo a esta demo.
+  - El resto del *playbook* corrió sin más cambios (Mosquitto, cámara, entorno Python, servicio
+    `systemd`).
+- **Cámara reconectada tras un cambio de puerto USB**: `/dev/video0` dejó de existir y el
+  dispositivo de captura reapareció como `/dev/video1` (confirmado con `v4l2-ctl --list-devices`).
+  `ecosort_pi.py` ya admite `--cam` para elegir el índice, pero la plantilla `systemd`
+  (`infra/ansible/templates/ecosort_pi.service.j2`) todavía no lo expone como variable: quedó como
+  pendiente (hoy hay que editar el servicio a mano tras un cambio de puerto).
+- **Dashboard reconectado a la nueva Pi**: `ECOSORT_BROKER` y `ECOSORT_VIDEO` del `docker-compose`
+  del host apuntaban todavía a la red anterior; una vez corregidos, el panel volvió a mostrar video
+  y eventos reales (`papel`, etc.) de punta a punta contra el hardware de la Facultad.
+- **Primer banco de pruebas de un servo con la fuente ATX modificada** (provista por la cátedra,
+  intervenida para exponer tomas de +5 V y +3,3 V), armado en una *breadboard* de medio tamaño: el
+  servo recibe la señal PWM (`servos.py --abrir N` corre y mueve el eje) pero con **torque y rango
+  insuficientes** (no completa el giro de 90°). Diagnóstico en curso:
+  - Se descartó que faltara una tierra (*GND*) común entre el circuito del servo y la Raspberry Pi:
+    se conectó explícitamente (cualquiera de los pines GND del header, todos son el mismo nodo) y
+    el síntoma no cambió — descarta esa hipótesis como causa única.
+  - Hipótesis que sigue abierta, a confirmar con multímetro: la toma de +5 V de la fuente ATX
+    modificada no entrega la tensión esperada bajo carga (toma equivocada, empalme de baja
+    sección, o la fuente ATX necesitando una carga mínima en el riel para regular bien — señalado
+    también en la devolución del Informe de Avance 2).
+  - **Las 5 compuertas con servo real siguen sin validarse de punta a punta** contra un residuo real
+    cayendo en el contenedor correcto; es la tarea más urgente para la próxima entrega (ver 4.8 del
+    Informe de Avance 3).
+
+### Pendientes
+- Confirmar con el multímetro si la toma de +5 V de la ATX sostiene la tensión bajo la carga real
+  del servo; si no, usar el conector principal de 20/24 pines de la fuente en vez del empalme
+  intervenido.
+- Repetir la prueba de un servo hasta confirmar el giro completo, y recién ahí cablear los 4
+  restantes y correr `ecosort_pi.py --servos` con un residuo real.
+- Exponer `--cam` como variable de la plantilla `systemd` para no editar el servicio a mano tras un
+  cambio de puerto USB.
+- Completar el Informe de Avance 3 con el estado real de todas las áreas (no solo Raspberry Pi) y
+  las correcciones pedidas en la devolución del Informe de Avance 2.
