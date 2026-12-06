@@ -15,8 +15,9 @@
 #   6  entrenar el modelo: corre en Google Colab, fuera de la Pi.
 #   8  medir rendimiento: tag "verificar", no forma parte de una corrida normal (ver README.md).
 #   9  enfocar la cámara: hay que mirar el video y girar la lente a mano.
-#   Modo Access Point (192.168.20.0/28): la guía dice que hoy se prueba con internet compartido,
-#   todavía no está implementado ni a mano — no hay nada que reproducir todavía (ver README.md).
+#   11 modo Access Point: probado a mano de punta a punta (sección 11 de la guía); automatizado en
+#      tasks/modo_ap.yml pero detrás de ecosort_ap_enabled (false por defecto, ver README.md) —
+#      le saca wlan0 a NetworkManager en forma permanente, no es algo para una corrida normal.
 #
 # Uso:
 #   cd infra/ansible
@@ -53,6 +54,11 @@
       ansible.builtin.import_tasks: tasks/verificar.yml
       tags: [never, verificar]
 
+    - name: Modo Access Point persistente (paso 11, opcional)
+      ansible.builtin.import_tasks: tasks/modo_ap.yml
+      tags: [modo_ap]
+      when: ecosort_ap_enabled | default(false)
+
   handlers:
     - name: reiniciar mosquitto
       become: true
@@ -64,5 +70,25 @@
       become: true
       ansible.builtin.systemd:
         name: ecosort_pi
+        state: restarted
+        daemon_reload: true
+
+    - name: recargar networkmanager
+      become: true
+      ansible.builtin.systemd:
+        name: NetworkManager
+        state: reloaded
+
+    - name: reiniciar ecosort-ap-hostapd
+      become: true
+      ansible.builtin.systemd:
+        name: ecosort-ap-hostapd
+        state: restarted
+        daemon_reload: true
+
+    - name: reiniciar ecosort-ap-dnsmasq
+      become: true
+      ansible.builtin.systemd:
+        name: ecosort-ap-dnsmasq
         state: restarted
         daemon_reload: true

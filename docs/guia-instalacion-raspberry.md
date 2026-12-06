@@ -430,15 +430,19 @@ Un reinicio de la Pi también alcanza: nada de este procedimiento quedó persist
 `hostapd.conf` (que no se usa solo, no hay servicio habilitado) — al reiniciar, NetworkManager
 retoma `wlan0` y reconecta solo a la red de siempre.
 
-### Pendiente: dejarlo persistente
+### Persistencia: empaquetada en Ansible, falta correrla contra la Pi real
 
-Lo de arriba es manual, pensado para probar que el diseño funciona (y funciona). Falta, para un
-despliegue real, envolver esto en unidades `systemd` propias (`ecosort-ap-hostapd.service`,
-`ecosort-ap-dnsmasq.service`) que impidan a NetworkManager tocar `wlan0` desde el arranque y
-levanten `hostapd`/`dnsmasq` solos — idealmente integrado al playbook de Ansible
-(`infra/ansible/`), no a mano. No se hizo todavía porque implica más superficie de riesgo (si algo
-queda mal escrito, la Pi puede arrancar sin red en absoluto) y se prefirió no tocarlo a horas de
-una entrega. Ver `BITACORA.md`, Semana 13.
+Lo de arriba es manual, pensado para probar que el diseño funciona (y funciona). La parte de
+dejarlo persistente — unidades `systemd` propias (`ecosort-ap-netif.service`,
+`ecosort-ap-hostapd.service`, `ecosort-ap-dnsmasq.service`) que le sacan `wlan0` a NetworkManager
+desde el arranque y levantan `hostapd`/`dnsmasq` solas — ya está escrita en
+`infra/ansible/tasks/modo_ap.yml` (ver `infra/ansible/README.md`, sección "Modo Access Point").
+Queda detrás de `ecosort_ap_enabled: false` a propósito, porque implica más superficie de riesgo
+(si algo queda mal escrito, la Pi puede arrancar sin red en absoluto) — se activa a mano con
+`-e ecosort_ap_enabled=true` cuando se la quiera correr. Las plantillas tienen tests
+(`infra/ansible/tests/test_modo_ap_templates.py`), pero **todavía no se corrió contra la Pi
+real** — eso se valida a mano y se registra en `BITACORA.md`, igual que el resto de lo que
+depende de hardware.
 
 ---
 
@@ -471,6 +475,8 @@ una entrega. Ver `BITACORA.md`, Semana 13.
   Se resuelve con el dataset propio.
 - **Pendiente:** control de las 5 salidas por GPIO (LEDs en octubre, servos en noviembre; el contrato ya
   las prevé, ver `docs/adr/0008-contrato-de-eventos.md`).
-- **Modo Access Point:** probado manualmente de punta a punta (sección 11) — funciona, pero falta
-  dejarlo persistente (`systemd` + Ansible) para que no haga falta rearmarlo a mano después de cada
-  reinicio. Hasta entonces, se sigue usando la red compartida con internet para el día a día.
+- **Modo Access Point:** probado manualmente de punta a punta (sección 11) — funciona. La
+  persistencia (`systemd` + Ansible, para que no haga falta rearmarlo a mano después de cada
+  reinicio) ya está escrita (`infra/ansible/tasks/modo_ap.yml`), pero todavía no se corrió contra
+  la Pi real. Hasta que se valide esa corrida, se sigue usando la red compartida con internet para
+  el día a día.

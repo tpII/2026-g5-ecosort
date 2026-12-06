@@ -1,0 +1,14 @@
+[Unit]
+Description=EcoSort - IP fija de wlan0 para el modo Access Point ({{ ecosort_ap_network }})
+After=NetworkManager.service
+Before=ecosort-ap-hostapd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=ip addr flush dev wlan0
+ExecStart=ip addr add {{ ecosort_ap_network }} dev wlan0
+ExecStart=ip link set wlan0 up
+
+[Install]
+WantedBy=multi-user.target

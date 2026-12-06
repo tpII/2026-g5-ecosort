@@ -1,0 +1,13 @@
+[Unit]
+Description=EcoSort - dnsmasq del modo Access Point (DHCP en wlan0)
+After=ecosort-ap-hostapd.service
+Requires=ecosort-ap-hostapd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/dnsmasq --no-daemon --conf-file=/dev/null --interface=wlan0 --bind-interfaces --dhcp-range={{ ecosort_ap_dhcp_range }}
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

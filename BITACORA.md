@@ -280,12 +280,28 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
     DHCP y entró por SSH a `192.168.20.1`. **Queda pendiente dejarlo persistente** (unidades
     `systemd` + integrarlo a Ansible) — no se hizo en el momento por el riesgo de dejar la Pi sin
     red a horas de la entrega; hoy es un procedimiento manual, documentado paso a paso.
-  - Encontrado de paso: la Pi responde por mDNS (`ecosort-tp2.local`) sin saber la IP — resuelve el
-    caso más chico de "se me cambió la IP en la misma red", aunque no reemplaza al modo AP para el
-    caso de redes completamente distintas.
+- **Persistencia del modo Access Point: escrita en Ansible, falta validar contra la Pi real.**
+  Se agregó `infra/ansible/tasks/modo_ap.yml` con tres unidades `systemd` propias
+  (`ecosort-ap-netif`, `ecosort-ap-hostapd`, `ecosort-ap-dnsmasq`) que reproducen la receta manual
+  de arriba y la dejan persistente entre reinicios, más
+  `/etc/NetworkManager/conf.d/ecosort-ap.conf` para que NetworkManager deje de administrar `wlan0`
+  en forma permanente (no solo por la sesión, como hacía el `nmcli device set managed no` manual).
+  Queda detrás de `ecosort_ap_enabled: false` a propósito (default apagado) — se activa con
+  `-e ecosort_ap_enabled=true -e ecosort_ap_passphrase=...` — porque le corta el acceso SSH a
+  cualquier sesión que llegue por WiFi apenas corre. Tiene tests de sus plantillas
+  (`infra/ansible/tests/test_modo_ap_templates.py`, 10 tests) y pasa
+  `ansible-playbook pi.yml --syntax-check`, pero **todavía no se corrió contra la Pi real** — eso
+  queda como el pendiente concreto, no "falta implementarlo".
+- **Informe Final completado** (Google Doc, entrega del 06/12): reescrito con el estado real de
+  cada sección (LED como actuador entregado, AP validado manualmente, persistencia en curso tal
+  como se describe arriba), tabla de cumplimiento de requerimientos, y una sección nueva (4.5) con
+  la matriz de confusión del modelo (82,7% de exactitud, `docs/validacion/confusion_matrix.png`).
+  De paso se encontraron desactualizados `docs/diagramas/arquitectura.mmd` y
+  `docs/arquitectura-mmd.png` (mostraban servos en vez de LED, y Prometheus/Grafana como si
+  estuvieran activos) y se corrigieron para reflejar la arquitectura real de esta entrega.
 
 ### Pendientes
-- Dejar el modo Access Point persistente: unidades `systemd` para `hostapd`/`dnsmasq` (o un rol de
-  Ansible dedicado) que no dependan de correr los comandos a mano después de cada reinicio.
+- Modo Access Point: diseño cerrado y escrito en Ansible (`tasks/modo_ap.yml`); falta correrlo
+  contra la Pi real y confirmar que sobrevive un reinicio.
 - El diagnóstico de los servos (fuente ATX, tensión bajo carga) sigue abierto igual — `--leds` es un
   atajo para la entrega, no un reemplazo del punto 7 de la devolución del Informe de Avance 2.

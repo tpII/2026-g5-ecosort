@@ -1,0 +1,13 @@
+interface=wlan0
+driver=nl80211
+ssid={{ ecosort_ap_ssid }}
+hw_mode=g
+channel={{ ecosort_ap_channel }}
+country_code={{ ecosort_ap_country }}
+ieee80211d=1
+wmm_enabled=1
+auth_algs=1
+wpa=2
+wpa_passphrase={{ ecosort_ap_passphrase }}
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP

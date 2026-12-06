@@ -1,0 +1,27 @@
+%% Figura 4a — Diagrama de secuencia (parte 1/2): detección y clasificación en el edge
+%% (Raspberry Pi), hasta que se acciona la compuerta física. La parte 2 (publicación del
+%% evento y actualización del dashboard) está en secuencia-clasificacion-2-publicacion.mmd.
+%% Fuente: raspberry/deteccion.py (máquina de estados), raspberry/ecosort_pi.py (loop
+%% principal), raspberry/leds.py (actuador vigente, ver BITACORA.md).
+%% Pegar en https://mermaid.live (o la extensión Mermaid de VS Code) y capturar como Figura 4a.
+
+sequenceDiagram
+    actor Usuario
+    participant Cam as Cámara USB
+    participant Det as ecosort_pi.py
+    participant Led as LED compuerta 1
+
+    Usuario->>Cam: deja el plástico en la plataforma
+    loop ~8 fps
+        Cam->>Det: cuadro
+    end
+    Note over Det: presencia: cambio ≥ umbral vs. fondo
+    Note over Det: quietud: ~1 s sin cambio
+    Note over Det: plausibilidad: tamaño compatible
+    Det->>Det: clasifica (TFLite int8)<br/>plástico, confianza 0.93
+    Note over Det: clase → compuerta (clases.py)<br/>plástico → compuerta 1
+    Det->>Led: abrir(1)
+    activate Led
+    Led->>Led: ON (GPIO18, ~2 s)
+    deactivate Led
+    Note over Det: espera a que se retire<br/>el residuo → vuelve a LIBRE
