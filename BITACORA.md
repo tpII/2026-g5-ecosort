@@ -233,3 +233,59 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   cambio de puerto USB.
 - Completar el Informe de Avance 3 con el estado real de todas las áreas (no solo Raspberry Pi) y
   las correcciones pedidas en la devolución del Informe de Avance 2.
+
+## [2026-12-05 al 2026-12-06] - Semana 13 (fallback con LED + investigación de modo AP para la entrega final)
+
+### Avances del proyecto
+
+- **El problema de torque/rango insuficiente de los servos sigue sin resolverse** (ver Semana 12) y
+  la entrega final era el 06/12, con un video end-to-end como requisito. Para no depender de
+  diagnosticar la fuente ATX a tiempo, se agrega `raspberry/leds.py`: reemplaza cada servo por un
+  LED en el mismo pin GPIO (misma idea que ya preveía la ADR 0008 para octubre). Misma interfaz que
+  `servos.Compuertas` (`.pines`, `.abrir(n)`, `.cerrar()`), así `ecosort_pi.py` no cambia su lógica
+  de detección ni el contrato de eventos — solo se agrega el flag `--leds` (mutuamente excluyente
+  con `--servos`).
+- A diferencia del servo, el LED se alimenta directo del pin GPIO (3,3 V con una resistencia en
+  serie de 220–330 Ω), sin la fuente externa ni pigpio — baja el riesgo de depender del hardware que
+  todavía falla para poder grabar el video de la entrega.
+- **Probado contra hardware real y funcionando de punta a punta**: armado en protoboard (sin fuente
+  ATX), `leds.py --test` prendió los 4 LED en orden, y `ecosort_pi.py --modelo ... --leds --video`
+  clasificó un residuo real con la cámara y prendió el LED de la compuerta correspondiente. Un LED
+  del lote vino defectuoso (brillo débil); se detectó por descarte (probando con otro LED en la
+  misma columna) y se reemplazó — no era un problema de cableado ni de software.
+  - Los 4 GPIO usados terminaron siendo **18, 23, 24 y 25** (no los 17/27/22/23 de `servos.py`),
+    porque se armaron con lo que ya estaba cableado en la protoboard en el momento — `PINES` en
+    `leds.py` se actualizó para reflejar esto.
+- **`ecosort_actuador` agregado a `infra/ansible/group_vars/all.yml`** (valor `"leds"`) y a la
+  plantilla `templates/ecosort_pi.service.j2`: el `ExecStart` del servicio ahora agrega
+  `--{{ ecosort_actuador }}` automáticamente (vacío = sin bandera), con sus tests nuevos en
+  `tests/test_ecosort_pi_service_template.py`. Desplegado con
+  `ansible-playbook pi.yml --tags servicio -k -K` y confirmado: el servicio arrancó solo, con
+  `--leds --video`, después de un reinicio real de la Pi (ver más abajo) — valida de paso que el
+  `systemd` con reinicio automático (ADR 0006) funciona contra una caída real, no solo teórica.
+- **Investigación de modo Access Point real** (`192.168.20.1`, pendiente desde el walking skeleton
+  de octubre): documentada en detalle en `docs/guia-instalacion-raspberry.md`, sección 11. Resumen:
+  - El hotspot integrado de NetworkManager (`nmcli ... 802-11-wireless.mode ap ... ipv4.method
+    shared`) falló siempre con `Hotspot network creation took too long` — causa: el dominio
+    regulatorio del chip WiFi (`phy#0`) queda "self-managed" en `99: DFS-UNSET`, sin tomar el
+    dominio global (`AR`) ni lo que fija `raspi-config nonint do_wifi_country AR`.
+  - Se probó un modo concurrente (`wlan0` conectada a la red de siempre + una interfaz virtual
+    `uap0` como Access Point) para no perder nunca el acceso remoto — **el firmware del chip
+    (Broadcom, driver `brcmfmac`) no lo soporta**: se colgó por completo (sin red en ninguna de las
+    dos interfaces), y la única recuperación fue desenchufar y reenchufar la Pi. Pasó dos veces.
+    **No reintentar el modo concurrente en esta placa.**
+  - Lo que sí funcionó, probado de punta a punta desde una notebook real: `hostapd` directo sobre
+    `wlan0` (sin concurrencia, seteando `country_code` en su propia config) + `dnsmasq` manual para
+    el DHCP (`192.168.20.2`–`.14`). La notebook se conectó a la red "EcoSort", consiguió IP por
+    DHCP y entró por SSH a `192.168.20.1`. **Queda pendiente dejarlo persistente** (unidades
+    `systemd` + integrarlo a Ansible) — no se hizo en el momento por el riesgo de dejar la Pi sin
+    red a horas de la entrega; hoy es un procedimiento manual, documentado paso a paso.
+  - Encontrado de paso: la Pi responde por mDNS (`ecosort-tp2.local`) sin saber la IP — resuelve el
+    caso más chico de "se me cambió la IP en la misma red", aunque no reemplaza al modo AP para el
+    caso de redes completamente distintas.
+
+### Pendientes
+- Dejar el modo Access Point persistente: unidades `systemd` para `hostapd`/`dnsmasq` (o un rol de
+  Ansible dedicado) que no dependan de correr los comandos a mano después de cada reinicio.
+- El diagnóstico de los servos (fuente ATX, tensión bajo carga) sigue abierto igual — `--leds` es un
+  atajo para la entrega, no un reemplazo del punto 7 de la devolución del Informe de Avance 2.

@@ -3,6 +3,10 @@
     python ecosort_pi.py --modelo ecosort_int8.tflite           # detecta, cuenta y publica
     python ecosort_pi.py --modelo ecosort_int8.tflite --video   # además video en http://<pi>:8000
     python ecosort_pi.py --modelo ecosort_int8.tflite --servos  # además abre la compuerta física (GPIO)
+    python ecosort_pi.py --modelo ecosort_int8.tflite --leds    # idem, pero con LED en vez de servo
+                                                                  # (fallback mientras el torque del
+                                                                  # servo sigue sin resolverse, ver
+                                                                  # raspberry/leds.py y BITACORA.md)
 
 IMPORTANTE: al arrancar, la cámara tiene que ver la escena VACÍA unos 2 segundos.
 Ahí aprende cómo es el fondo.
@@ -23,7 +27,7 @@ Tópicos MQTT que publica:
 
 Necesita en la misma carpeta: inferencia_pi.py, ecosort_mqtt.py, clases.py, deteccion.py,
 labels.txt, y la carpeta schema/ (schema/clases.json). Además vista_en_vivo.py si se usa --video,
-y servos.py (+ gpiozero) si se usa --servos.
+servos.py (+ gpiozero) si se usa --servos, o leds.py (+ gpiozero) si se usa --leds.
 """
 
 import argparse
@@ -305,10 +309,15 @@ if __name__ == "__main__":
     # (EnvironmentFile); el flag sigue existiendo para correrlo a mano y gana si se pasa.
     ap.add_argument("--broker", default=os.getenv("ECOSORT_BROKER", "localhost"))
     ap.add_argument("--dispositivo", default=os.getenv("ECOSORT_DISPOSITIVO", "ecosort-01"))
-    ap.add_argument("--servos", action="store_true",
-                     help="abrir de verdad la compuerta correspondiente por GPIO (raspberry/servos.py). "
-                          "Requiere gpiozero y los 4 servos conectados; sin este flag, el evento se "
-                          "publica igual pero no se mueve nada (accionado: false)")
+    salida = ap.add_mutually_exclusive_group()
+    salida.add_argument("--servos", action="store_true",
+                         help="abrir de verdad la compuerta correspondiente por GPIO (raspberry/servos.py). "
+                              "Requiere gpiozero y los 4 servos conectados; sin este flag, el evento se "
+                              "publica igual pero no se mueve nada (accionado: false)")
+    salida.add_argument("--leds", action="store_true",
+                         help="igual que --servos, pero prendiendo un LED en vez de mover un servo "
+                              "(raspberry/leds.py) — fallback mientras el torque del servo no esté "
+                              "resuelto (ver BITACORA.md)")
     args = ap.parse_args()
 
     clf = Clasificador(args.modelo)
@@ -316,6 +325,9 @@ if __name__ == "__main__":
     compuertas = None
     if args.servos:
         from servos import Compuertas
+        compuertas = Compuertas()
+    elif args.leds:
+        from leds import Compuertas
         compuertas = Compuertas()
     det = Detector(clf, pub, args.modelo, args.cam, video=args.video, roi_fraccion=args.roi_fraccion,
                    compuertas=compuertas)
