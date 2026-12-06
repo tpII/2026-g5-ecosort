@@ -332,6 +332,116 @@ aceptada, o "no reconocido" con el motivo).
 
 ---
 
+## 11. Modo Access Point (red WiFi propia de la Pi)
+
+Hasta acá, la Pi y la notebook comparten la misma red WiFi (la de tu casa o la del lugar), con
+internet de por medio. El modo Access Point es distinto: **la Pi crea su propia red WiFi cerrada**
+(sin salida a internet) y la notebook se conecta directo a ella — así el sistema no depende de que
+haya una red externa disponible, ni de que los dos estén en la misma LAN de un tercero.
+
+**Nada del resto del sistema cambia.** MQTT, `host/adapter/`, `host/dashboard/` y, a futuro,
+Prometheus/`node_exporter`, siguen funcionando exactamente igual — todo viaja por IP, y a ese nivel
+da lo mismo si la red es la de tu casa o la que arma la propia Pi. Lo único que cambia es:
+
+- la IP de la Pi pasa a ser **fija, `192.168.20.1`** (en vez de la que le asigne el router de turno), y
+- la notebook tiene que estar conectada a la red WiFi **"EcoSort"**, no a la de internet.
+
+Eso significa, en la práctica: `ECOSORT_BROKER=192.168.20.1 docker compose up -d --build` en vez de
+la IP que tuviera la Pi ese día (paso 10), y lo mismo el día de mañana con el *target* de Prometheus
+(`http://192.168.20.1:9100/metrics`) — ningún otro cambio en `host/`.
+
+### Probado el 2026-12-06 — advertencia importante antes de tocar esto
+
+El chip WiFi de esta Raspberry Pi 3 (Broadcom, driver `brcmfmac`) **no soporta de forma confiable el
+modo concurrente** (una interfaz `wlan0` conectada a una red mientras otra interfaz virtual hace de
+Access Point al mismo tiempo). Se probó así (`iw dev wlan0 interface add uap0 type __ap` + `hostapd`
+sobre `uap0`) y el firmware del chip se colgó por completo — se perdió la red (ping y SSH) tanto en
+`uap0` como en `wlan0`, y la única forma de recuperarlo fue **desenchufar y volver a enchufar la Pi**
+(pasó dos veces en la misma tarde). No es un problema de la SD ni de software: es una limitación real
+de esta placa con ese driver. **No reintentar el modo concurrente** — ir directo por la opción de
+abajo, que reemplaza `wlan0` por completo (sin concurrencia) y no mostró ese problema.
+
+También se probó primero el hotspot integrado de NetworkManager (`nmcli connection add type wifi ...
+802-11-wireless.mode ap ... ipv4.method shared`), más simple de armar, pero falló siempre con
+`Hotspot network creation took too long, failing activation`. La causa: `iw reg get` mostraba el
+dominio regulatorio global en `AR`, pero el `phy#0` de esta placa queda en `99: DFS-UNSET`
+("self-managed": el driver no toma el dominio regulatorio global ni lo que fija `raspi-config
+nonint do_wifi_country AR`). `hostapd` sí logra levantar la radio igual, seteando `country_code`
+en su propio archivo de configuración — por eso el procedimiento de abajo usa `hostapd` directo,
+no el hotspot de NetworkManager.
+
+### Procedimiento que funcionó (manual, probado de punta a punta)
+
+Usa `hostapd` (la radio y la seguridad WPA2) + `dnsmasq` (reparte IPs por DHCP) directo sobre
+`wlan0` — sin interfaz virtual. Mientras está activo, `wlan0` deja la red de internet que tuviera
+conectada (una sola placa WiFi no puede estar en dos redes a la vez); por eso conviene hacerlo con
+teclado y monitor conectados directo a la Pi, no por SSH — si se corta la red a mitad de camino,
+una sesión local no depende de ella para seguir escribiendo comandos.
+
+**1. Instalar lo que falte** (con la Pi todavía en su red de siempre, con internet):
+```bash
+sudo apt update && sudo apt install -y hostapd dnsmasq
+```
+
+**2. Sacarle el control de `wlan0` a NetworkManager y asignarle la IP fija:**
+```bash
+sudo nmcli device set wlan0 managed no
+sudo ip addr flush dev wlan0
+sudo ip addr add 192.168.20.1/28 dev wlan0
+sudo ip link set wlan0 up
+```
+
+**3. Configurar `hostapd`** (`/etc/hostapd/hostapd.conf` — cambiar `wpa_passphrase`):
+```bash
+sudo tee /etc/hostapd/hostapd.conf > /dev/null << 'EOF'
+interface=wlan0
+driver=nl80211
+ssid=EcoSort
+hw_mode=g
+channel=11
+country_code=AR
+ieee80211d=1
+wmm_enabled=1
+auth_algs=1
+wpa=2
+wpa_passphrase=CAMBIAR-ESTA-CLAVE
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+EOF
+```
+
+**4. Levantar `hostapd` y `dnsmasq`:**
+```bash
+sudo hostapd -B /etc/hostapd/hostapd.conf     # -B: en segundo plano
+sudo dnsmasq --interface=wlan0 --bind-interfaces \
+  --dhcp-range=192.168.20.2,192.168.20.14,255.255.255.240,24h
+```
+
+**5. Desde la notebook:** conectarse por WiFi a la red **"EcoSort"** con la clave elegida. Debería
+asignar una IP tipo `192.168.20.x` por DHCP. Confirmar con `ssh ecosort@192.168.20.1`.
+
+**Para volver a la red normal** (recupera internet en la Pi):
+```bash
+sudo pkill hostapd; sudo pkill dnsmasq
+sudo nmcli device set wlan0 managed yes
+sudo nmcli connection up Personal-540   # o el nombre de la red que corresponda
+```
+Un reinicio de la Pi también alcanza: nada de este procedimiento quedó persistido en disco salvo
+`hostapd.conf` (que no se usa solo, no hay servicio habilitado) — al reiniciar, NetworkManager
+retoma `wlan0` y reconecta solo a la red de siempre.
+
+### Pendiente: dejarlo persistente
+
+Lo de arriba es manual, pensado para probar que el diseño funciona (y funciona). Falta, para un
+despliegue real, envolver esto en unidades `systemd` propias (`ecosort-ap-hostapd.service`,
+`ecosort-ap-dnsmasq.service`) que impidan a NetworkManager tocar `wlan0` desde el arranque y
+levanten `hostapd`/`dnsmasq` solos — idealmente integrado al playbook de Ansible
+(`infra/ansible/`), no a mano. No se hizo todavía porque implica más superficie de riesgo (si algo
+queda mal escrito, la Pi puede arrancar sin red en absoluto) y se prefirió no tocarlo a horas de
+una entrega. Ver `BITACORA.md`, Semana 13.
+
+---
+
 ## Problemas frecuentes
 
 | Síntoma | Causa | Solución |
@@ -347,6 +457,8 @@ aceptada, o "no reconocido" con el motivo).
 | `No se pudo abrir /dev/video0` | Otro programa usa la cámara | `pkill -f vista_en_vivo.py` / `pkill -f ecosort_pi.py` |
 | Colab: "no se ha podido conectar el entorno" | Sin GPU disponible o bloqueo del navegador/red | Cambiar a CPU, desactivar extensiones, probar otra red |
 | La Pi se reinicia o anda lenta | Fuente floja o temperatura | `vcgencmd get_throttled` debe dar `0x0` |
+| Hotspot de NetworkManager: `Hotspot network creation took too long` | Dominio regulatorio del chip WiFi (`phy#0`) no sincronizado (self-managed) | Usar `hostapd` directo en vez del hotspot de NetworkManager (sección 11) |
+| Se corta toda la red (`wlan0` y la interfaz AP) al activar un AP concurrente | El chip de esta Pi no soporta modo AP+STA simultáneo (driver `brcmfmac`) | Desenchufar y reenchufar la Pi; no usar el modo concurrente (sección 11) |
 
 ---
 
@@ -358,5 +470,7 @@ aceptada, o "no reconocido" con el motivo).
 - **Faltan las 4 clases finales** (plástico, papel, vidrio, orgánico): TrashNet no tiene orgánico.
   Se resuelve con el dataset propio.
 - **Pendiente:** control de las 5 salidas por GPIO (LEDs en octubre, servos en noviembre; el contrato ya
-  las prevé, ver `docs/adr/0008-contrato-de-eventos.md`), y pasar la red de la Pi a modo Access Point
-  real (`192.168.20.1`) — hoy se prueba en la misma red que ya tiene internet.
+  las prevé, ver `docs/adr/0008-contrato-de-eventos.md`).
+- **Modo Access Point:** probado manualmente de punta a punta (sección 11) — funciona, pero falta
+  dejarlo persistente (`systemd` + Ansible) para que no haga falta rearmarlo a mano después de cada
+  reinicio. Hasta entonces, se sigue usando la red compartida con internet para el día a día.

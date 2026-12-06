@@ -64,6 +64,21 @@ class ServicioEcosortPi(unittest.TestCase):
         self.assertNotIn("--video", linea_exec)
         self.assertTrue(linea_exec.endswith(VARS_BASE["ecosort_modelo"]))
 
+    def test_con_actuador_leds_agrega_la_bandera(self):
+        salida = renderizar(ecosort_video=False, ecosort_actuador="leds")
+        linea_exec = [l for l in salida.splitlines() if l.startswith("ExecStart=")][0]
+        self.assertTrue(linea_exec.endswith("--leds"))
+
+    def test_con_actuador_servos_agrega_la_bandera(self):
+        salida = renderizar(ecosort_video=False, ecosort_actuador="servos")
+        linea_exec = [l for l in salida.splitlines() if l.startswith("ExecStart=")][0]
+        self.assertTrue(linea_exec.endswith("--servos"))
+
+    def test_sin_actuador_no_agrega_ninguna_bandera(self):
+        salida = renderizar(ecosort_video=False)
+        linea_exec = [l for l in salida.splitlines() if l.startswith("ExecStart=")][0]
+        self.assertTrue(linea_exec.endswith(VARS_BASE["ecosort_modelo"]))
+
     def test_reinicia_solo_si_falla_no_si_se_para_a_mano(self):
         # Restart=on-failure (no "always"): "systemctl stop" o un cambio de servicio no lo revive
         # solo; un crash de la cámara o del modelo, sí.
