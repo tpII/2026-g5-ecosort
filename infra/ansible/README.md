@@ -50,17 +50,38 @@ que diga el archivo. Nada de esto queda hardcodeado en el `.service` ni en el sc
 | `tasks/despliegue.yml` | 7 | Sincroniza `raspberry/` y `schema/` a `~/ecosort/` (rsync, con `--delete`: una corrida deja la Pi igual a este checkout). |
 | `tasks/servicio.yml` | 10 | Un servicio `systemd` (`ecosort_pi.service`) en vez del `nohup ... &` manual — con reinicio automático si el proceso se cae (ADR 0006). |
 | `tasks/verificar.yml` | 8 | Opcional (`--tags verificar`): bench del modelo y temperatura. |
+| `tasks/modo_ap.yml` | 11 | Opcional (`-e ecosort_ap_enabled=true`): modo Access Point persistente, ver abajo. |
 
 **Sigue siendo manual**, y por qué: el paso 1 (SSH) es justamente cómo Ansible llega a la Pi, no
 hay nada que automatizar aparte del inventario. El paso 3 (probar MQTT con MQTTX) y el 9 (enfocar
 la cámara mirando el video) son verificaciones interactivas, no cambios de estado. El paso 6
 (entrenar el modelo) corre en Google Colab, fuera de la Pi.
 
-**El modo Access Point (`192.168.20.0/28`) no está acá.** La guía dice que hoy se prueba
-compartiendo la red que ya tiene internet — no está implementado ni a mano todavía, así que no hay
-nada que este playbook pueda reproducir. Cuando se decida cómo (`hostapd`/`dnsmasq` o
-NetworkManager), es la extensión natural de este rol, pero es una decisión de red nueva, no un
-"empaquetado" de algo que ya existe.
+### Modo Access Point (paso 11)
+
+La receta de la sección 11 de la guía (`hostapd` + `dnsmasq` directo sobre `wlan0`, sin interfaz
+virtual — el chip de esta Pi no soporta AP+STA concurrente) ya se probó a mano de punta a punta
+(BITACORA.md, Semana 13) y funciona. `tasks/modo_ap.yml` empaqueta esa misma receta para que
+sobreviva un reinicio, con tres unidades `systemd` propias (`ecosort-ap-netif`, `ecosort-ap-hostapd`,
+`ecosort-ap-dnsmasq`) en vez de los comandos sueltos.
+
+Está detrás de `ecosort_ap_enabled: false` (`group_vars/all.yml`) a propósito: le saca `wlan0` a
+NetworkManager en forma **permanente** (`/etc/NetworkManager/conf.d/ecosort-ap.conf`, no el
+`nmcli device set managed no` de la guía, que es solo de esa sesión). Si Ansible llega por SSH
+sobre WiFi, esa sesión se corta sola apenas NetworkManager relee la config — correr esto con
+teclado y monitor en la Pi, igual que la advertencia de la sección 11:
+
+```bash
+ansible-playbook pi.yml -k -K --tags modo_ap -e ecosort_ap_enabled=true -e ecosort_ap_passphrase='...'
+```
+
+`ecosort_ap_passphrase` no tiene default y no se commitea (CLAUDE.md, "nada de
+credenciales/tokens en el repo"): se pasa por `-e` o por un `group_vars/all/vault.yml` propio
+(gitignored, por ejemplo con `ansible-vault`). La tarea falla temprano con `assert` si falta.
+
+**Pendiente de verificar:** esto se probó por plantilla (`tests/test_modo_ap_templates.py`,
+sintaxis de las unidades) pero no corrió todavía contra la Pi real — eso se valida a mano y se
+registra en `BITACORA.md`, igual que el resto de lo que depende de hardware.
 
 ## Decisiones de diseño
 
@@ -90,7 +111,7 @@ NetworkManager), es la extensión natural de este rol, pero es una decisión de 
 ```bash
 ansible-playbook pi.yml --syntax-check
 ansible-playbook pi.yml --list-tasks
-python -m unittest discover -s tests -v   # renderiza templates/ecosort_pi.service.j2 con Jinja2
+python -m unittest discover -s tests -v   # renderiza templates/*.j2 (servicio y modo AP) con Jinja2
 ```
 
 Nada de esto reemplaza correrlo contra la Pi real — eso, como el resto de lo que depende de
@@ -101,6 +122,7 @@ hardware, se valida a mano y se registra en `BITACORA.md`.
 - Correrlo contra la Pi real y registrar el resultado en `BITACORA.md` (todavía no se hizo).
 - El paso 6 (entrenar en Colab) y el paso 9 (enfocar la cámara) quedan fuera a propósito: ver
   arriba.
-- Modo Access Point: ver la sección de arriba.
+- Modo Access Point: la receta ya está empaquetada (`tasks/modo_ap.yml`, ver arriba); falta
+  correrla contra la Pi real y registrar el resultado en `BITACORA.md`.
 - Cuando el firmware sume GPIO (servos), el usuario también va a necesitar el grupo `gpio` — no
   se agregó todavía porque `ecosort_pi.py` no lo usa aún.

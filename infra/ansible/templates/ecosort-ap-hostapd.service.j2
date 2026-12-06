@@ -1,0 +1,14 @@
+[Unit]
+Description=EcoSort - hostapd del modo Access Point (SSID {{ ecosort_ap_ssid }})
+After=ecosort-ap-netif.service
+Requires=ecosort-ap-netif.service
+Before=ecosort-ap-dnsmasq.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/hostapd /etc/hostapd/ecosort-ap.conf
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

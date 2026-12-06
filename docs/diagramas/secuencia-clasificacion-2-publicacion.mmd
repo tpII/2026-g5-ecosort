@@ -1,0 +1,32 @@
+%% Figura 4b — Diagrama de secuencia (parte 2/2): publicación del evento y actualización del
+%% dashboard, en el host. Continúa a secuencia-clasificacion-1-deteccion.mmd (parte 1/2, en el
+%% edge). Fuente: docs/contrato-mqtt.md (payload y tópicos), host/adapter/adapter.py,
+%% host/dashboard/backend/backend.py (el backend tiene su propia suscripción MQTT, en paralelo
+%% a la del adapter — no se entera de eventos nuevos leyendo la base) y
+%% host/dashboard/frontend/index.html (EventSource + refetch de respaldo cada 30 s).
+%% Pegar en https://mermaid.live (o la extensión Mermaid de VS Code) y capturar como Figura 4b.
+
+sequenceDiagram
+    participant Det as ecosort_pi.py
+    participant MQ as Mosquitto
+    participant Ad as host/adapter
+    participant DB as SQLite (eventos)
+    participant BE as dashboard/backend
+    participant FE as dashboard/frontend
+    actor Usuario
+
+    Det->>MQ: publish ecosort/ecosort-01/eventos<br/>clase: plastico, compuerta: 1, accionado: true
+    par entrega en paralelo a los dos suscriptores
+        MQ->>Ad: deliver (QoS 1, client_id ecosort-adapter)
+    and
+        MQ->>BE: deliver (client_id ecosort-dashboard)
+    end
+    Note over Ad: valida contra evento.schema.json<br/>deduplica por evento_id
+    Ad->>DB: INSERT INTO eventos (..., ts_recepcion)
+    BE->>FE: SSE "evento" {clase, confianza}<br/>(aviso liviano, no espera el INSERT)
+    FE->>BE: GET /api/resumen
+    BE->>DB: SELECT
+    DB-->>BE: filas
+    BE-->>FE: JSON actualizado
+    FE-->>Usuario: gráfico por clase actualizado (Chart.js)
+    Note over FE: respaldo: refetch cada 30 s<br/>por si se pierde algún SSE

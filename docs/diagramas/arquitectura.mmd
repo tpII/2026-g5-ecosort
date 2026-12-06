@@ -5,25 +5,26 @@ config:
 flowchart LR
      subgraph PI["🍓 Raspberry Pi 3 — modo Access Point · 192.168.20.1"]
         CAM["📷 <br/> Cámara USB"]
-        SERVOS["⚙️ <br/>Servos x5"]
-        INF["🐍 <br/> INFERENCIA<br/>TFLite · control GPIO x5"]
+        LEDS["💡 <br/>LEDs x4<br/>GPIO 18/23/24/25 · compuerta 5 (metal) sin actuador"]
+        SERVOS["⚙️ <br/>Servos x4 (SG90)<br/>código presente, sin usar en esta entrega"]
+        INF["🐍 <br/> INFERENCIA<br/>TFLite int8 · detección en cascada · GPIO"]
         MOSQ["📡 <br/>MOSQUITTO<br/>Broker MQTT"]
-        NODEEXP["📈 <br/> NODE_EXPORTER<br/>cpu · ram · tmp"]
 
         CAM --> INF
-        INF -->|GPIO x5| SERVOS
+        INF -->|GPIO x4| LEDS
+        INF -.->|sin usar| SERVOS
         INF -->|event!| MOSQ
     end
 
-    subgraph HOST["💻 Host cliente / servidor · 192.168.20.2"]
-        ADAPTER["🐍 <br/>ADAPTER MQTT<br/>paho-mqtt<br/>suscriber MQTT"]
-        SQLITE["🗄️ <br/> SQLITE DB<br/>persistencia · eventos"]
-        PROM["🔥 <br/>PROMETHEUS<br/>time series metrics"]
-        DASH["🖥️ <br/>Dashboard Sistema +<br/>Métricas + Alertas"]
+    subgraph HOST["💻 Host cliente / servidor · misma LAN"]
+        ADAPTER["🐍 <br/>ADAPTER MQTT<br/>paho-mqtt · valida contrato · INSERT"]
+        SQLITE["🗄️ <br/> SQLITE DB<br/>eventos.db (WAL) · eventos_rechazados"]
+        BACKEND["🖥️ <br/>DASHBOARD BACKEND<br/>API HTTP + SSE (/api/estadisticas/*)"]
+        FRONTEND["📊 <br/>DASHBOARD FRONTEND<br/>panel + Chart.js"]
+        PROM["🔥 <br/>Prometheus / node_exporter<br/>diseñado, no implementado (ADR 0004/0005, fuera de alcance)"]
         ADAPTER -->|Insert| SQLITE
-        SQLITE -->|Datasource| DASH
-        PROM -->|Datasource| DASH
+        SQLITE -->|lee| BACKEND
+        BACKEND -->|API/SSE| FRONTEND
     end
 
     MOSQ -->|"MQTT · WiFi (AP)"| ADAPTER
-    NODEEXP -->|"Scrape · WiFi (AP)"| PROM

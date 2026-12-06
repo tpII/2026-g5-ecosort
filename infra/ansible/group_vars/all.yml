@@ -17,3 +17,16 @@ ecosort_actuador: "leds"                  # "leds" (fallback de la entrega, BITA
 # ECOSORT_DISPOSITIVO (con env var como default de argparse: un flag a mano sigue pisándolo).
 ecosort_broker: "localhost"        # Mosquitto corre en la propia Pi
 ecosort_dispositivo: "ecosort-01"  # identidad con la que se publica (docs/contrato-mqtt.md)
+
+# Modo Access Point persistente (docs/guia-instalacion-raspberry.md, sección 11; tasks/modo_ap.yml).
+# false por defecto: se activa a propósito con -e ecosort_ap_enabled=true o --tags modo_ap, nunca
+# en una corrida normal de pi.yml (le saca wlan0 a NetworkManager en forma permanente).
+ecosort_ap_enabled: false
+ecosort_ap_ssid: "EcoSort"
+ecosort_ap_channel: 11
+ecosort_ap_country: "AR"
+ecosort_ap_network: "192.168.20.1/28"
+ecosort_ap_dhcp_range: "192.168.20.2,192.168.20.14,255.255.255.240,24h"
+# ecosort_ap_passphrase NO va acá (ni en ningún archivo commiteado — CLAUDE.md, "nada de
+# credenciales/tokens en el repo"): pasarla con -e ecosort_ap_passphrase=... o un
+# group_vars/all/vault.yml propio (gitignored, por ejemplo con ansible-vault).

@@ -1,0 +1,106 @@
+---
+# docs/guia-instalacion-raspberry.md, sección 11: modo Access Point persistente.
+#
+# Automatiza la receta que ya se probó a mano de punta a punta (BITACORA.md, Semana 13): hostapd +
+# dnsmasq directo sobre wlan0, sin interfaz virtual (el chip de esta Pi no soporta AP+STA
+# concurrente). Lo único que suma esta tarea es que sobreviva un reinicio, con tres unidades
+# systemd propias (ecosort-ap-netif, ecosort-ap-hostapd, ecosort-ap-dnsmasq) en vez de los
+# comandos sueltos de la sección 11.
+#
+# ADVERTENCIA (la misma que en la guía): esto le saca wlan0 a NetworkManager en forma persistente
+# (/etc/NetworkManager/conf.d/ecosort-ap.conf, no el "nmcli device set managed no" que es solo de
+# esa sesión). Si esta corrida llega por SSH sobre WiFi, se corta sola apenas NetworkManager relee
+# la config. Correr con teclado y monitor en la Pi, no por SSH sobre WiFi.
+#
+# Se activa con -e ecosort_ap_enabled=true (default: false, ver group_vars/all.yml) o
+# --tags modo_ap. No corre en una corrida normal de pi.yml.
+
+- name: Falla temprano si falta la passphrase del AP
+  ansible.builtin.assert:
+    that:
+      - ecosort_ap_passphrase is defined
+      - ecosort_ap_passphrase | length >= 8
+    fail_msg: >-
+      ecosort_ap_passphrase no está definida (o tiene menos de 8 caracteres, el mínimo de WPA2).
+      No se commitea al repo (CLAUDE.md, "nada de credenciales/tokens"): pasarla con
+      -e ecosort_ap_passphrase=... o un group_vars/all/vault.yml propio (gitignored).
+
+- name: Instalar hostapd y dnsmasq
+  become: true
+  ansible.builtin.apt:
+    name: [hostapd, dnsmasq]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Dejar los servicios de fábrica apagados (se reemplazan por las unidades ecosort-ap-*)
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+    masked: true
+  loop: [hostapd, dnsmasq]
+
+- name: No dejar que NetworkManager administre wlan0 (persiste entre reinicios)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/ecosort-ap.conf
+    content: |
+      [keyfile]
+      unmanaged-devices=interface-name:wlan0
+    owner: root
+    group: root
+    mode: "0644"
+  notify: recargar networkmanager
+
+- name: Configurar hostapd (SSID, canal, país, WPA2 — sección 11 de la guía)
+  become: true
+  ansible.builtin.template:
+    src: templates/ecosort-ap-hostapd.conf.j2
+    dest: /etc/hostapd/ecosort-ap.conf
+    owner: root
+    group: root
+    mode: "0600"   # tiene la passphrase en texto plano
+  notify: reiniciar ecosort-ap-hostapd
+
+- name: Instalar la unidad que fija la IP de wlan0 antes de levantar el AP
+  become: true
+  ansible.builtin.template:
+    src: templates/ecosort-ap-netif.service.j2
+    dest: /etc/systemd/system/ecosort-ap-netif.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Instalar la unidad de hostapd del modo Access Point
+  become: true
+  ansible.builtin.template:
+    src: templates/ecosort-ap-hostapd.service.j2
+    dest: /etc/systemd/system/ecosort-ap-hostapd.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reiniciar ecosort-ap-hostapd
+
+- name: Instalar la unidad de dnsmasq del modo Access Point
+  become: true
+  ansible.builtin.template:
+    src: templates/ecosort-ap-dnsmasq.service.j2
+    dest: /etc/systemd/system/ecosort-ap-dnsmasq.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reiniciar ecosort-ap-dnsmasq
+
+- name: Habilitar y arrancar el modo Access Point (netif, hostapd, dnsmasq, en orden)
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+    state: started
+  loop:
+    - ecosort-ap-netif.service
+    - ecosort-ap-hostapd.service
+    - ecosort-ap-dnsmasq.service
