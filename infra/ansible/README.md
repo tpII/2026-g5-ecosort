@@ -32,7 +32,7 @@ ansible-playbook pi.yml -k -K --tags verificar      # paso 8 de la guía: bench 
 ## Configuración
 
 Lo que varía por Pi física (a qué broker se conecta, con qué `dispositivo_id` publica) se define
-en `group_vars/all.yml` (`ecosort_broker`, `ecosort_dispositivo`) — se puede pisar por host en
+en `group_vars/all/vars.yml` (`ecosort_broker`, `ecosort_dispositivo`) — se puede pisar por host en
 `inventory/hosts.yml` o con `-e ecosort_broker=...` en la línea de comandos. `tasks/servicio.yml`
 lo vuelca en `/etc/ecosort/ecosort_pi.env` (`templates/ecosort_pi.env.j2`), que el `.service`
 carga con `EnvironmentFile=` — el equivalente nativo de systemd a un `.env`. `ecosort_pi.py` los
@@ -65,7 +65,7 @@ virtual — el chip de esta Pi no soporta AP+STA concurrente) ya se probó a man
 sobreviva un reinicio, con tres unidades `systemd` propias (`ecosort-ap-netif`, `ecosort-ap-hostapd`,
 `ecosort-ap-dnsmasq`) en vez de los comandos sueltos.
 
-Está detrás de `ecosort_ap_enabled: false` (`group_vars/all.yml`) a propósito: le saca `wlan0` a
+Está detrás de `ecosort_ap_enabled: false` (`group_vars/all/vars.yml`) a propósito: le saca `wlan0` a
 NetworkManager en forma **permanente** (`/etc/NetworkManager/conf.d/ecosort-ap.conf`, no el
 `nmcli device set managed no` de la guía, que es solo de esa sesión). Si Ansible llega por SSH
 sobre WiFi, esa sesión se corta sola apenas NetworkManager relee la config — correr esto con
@@ -78,6 +78,13 @@ ansible-playbook pi.yml -k -K --tags modo_ap -e ecosort_ap_enabled=true -e ecoso
 `ecosort_ap_passphrase` no tiene default y no se commitea (CLAUDE.md, "nada de
 credenciales/tokens en el repo"): se pasa por `-e` o por un `group_vars/all/vault.yml` propio
 (gitignored, por ejemplo con `ansible-vault`). La tarea falla temprano con `assert` si falta.
+
+**Ojo con esto si creás `group_vars/all/vault.yml`:** tiene que vivir en la misma carpeta que el
+resto de las variables (`group_vars/all/vars.yml`), no al lado de un `group_vars/all.yml` suelto.
+Ansible no mergea un archivo `group_vars/<grupo>.yml` con una carpeta `group_vars/<grupo>/` del
+mismo nombre — cuando existen los dos, descarta el archivo entero en favor de la carpeta, en
+silencio, sin avisar (nos pasó: toda variable de `all.yml` quedó indefinida apenas se agregó
+`group_vars/all/vault.yml`, confirmado con `ansible-inventory --list` — ver BITACORA.md, Semana 14).
 
 **Pendiente de verificar:** esto se probó por plantilla (`tests/test_modo_ap_templates.py`,
 sintaxis de las unidades) pero no corrió todavía contra la Pi real — eso se valida a mano y se

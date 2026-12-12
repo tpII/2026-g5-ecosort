@@ -12,7 +12,7 @@
 # esa sesión). Si esta corrida llega por SSH sobre WiFi, se corta sola apenas NetworkManager relee
 # la config. Correr con teclado y monitor en la Pi, no por SSH sobre WiFi.
 #
-# Se activa con -e ecosort_ap_enabled=true (default: false, ver group_vars/all.yml) o
+# Se activa con -e ecosort_ap_enabled=true (default: false, ver group_vars/all/vars.yml) o
 # --tags modo_ap. No corre en una corrida normal de pi.yml.
 
 - name: Falla temprano si falta la passphrase del AP
