@@ -305,3 +305,46 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   contra la Pi real y confirmar que sobrevive un reinicio.
 - El diagnóstico de los servos (fuente ATX, tensión bajo carga) sigue abierto igual — `--leds` es un
   atajo para la entrega, no un reemplazo del punto 7 de la devolución del Informe de Avance 2.
+
+## [2026-12-12] - Semana 14 (primera corrida real del modo AP contra la Pi)
+
+### Avances del proyecto
+- **Primera corrida real de `ansible-playbook pi.yml --tags modo_ap -e ecosort_ap_enabled=true`
+  contra la Pi física** (hogar, red `192.168.0.0/24`, Pi en `.167`). Se recuperó la passphrase de
+  WPA2 usada en la prueba manual de la Semana 13 leyendo `/etc/hostapd/hostapd.conf` en la Pi
+  (seguía ahí, los reinicios no borran archivos) y se guardó en
+  `infra/ansible/group_vars/all/vault.yml` (gitignored, nunca commiteado).
+- **Bug encontrado al correrlo:** al crear `group_vars/all/vault.yml`, Ansible dejó de cargar por
+  completo `group_vars/all.yml` — no es un merge parcial, ignora el archivo entero en favor de la
+  carpeta con el mismo nombre (`ansible-inventory --list` lo confirmó: solo aparecía
+  `ecosort_ap_passphrase`, ninguna otra variable del archivo). Eso hizo fallar la tarea "Configurar
+  hostapd" con `ecosort_ap_ssid` indefinida. Arreglado moviendo el contenido de `all.yml` adentro
+  de la misma carpeta, como `group_vars/all/vars.yml` — así conviven como dos archivos de una misma
+  carpeta en vez de competir por el mismo nombre, y Ansible vuelve a cargar todo junto (confirmado
+  de nuevo con `ansible-inventory --list`).
+- **Repetida la corrida con el bug ya resuelto: las 3 unidades (`ecosort-ap-netif`,
+  `ecosort-ap-hostapd`, `ecosort-ap-dnsmasq`) quedaron `active`/`enabled`**, pero el AP no se veía
+  desde ningún dispositivo. Causa: esta Pi no soporta AP+STA concurrente en la misma radio
+  (ya documentado en `tasks/modo_ap.yml`) y NetworkManager había tomado `wlan0` en modo estación
+  *antes* de que el playbook le escribiera `/etc/NetworkManager/conf.d/ecosort-ap.conf` — hostapd
+  reportaba `AP-ENABLED` en el log, pero la radio seguía ocupada del lado de NetworkManager, así
+  que nunca transmitió en serio. Un `systemctl restart NetworkManager` en caliente liberó `wlan0`
+  de la red vieja (dejó de responder en `.167`) pero tampoco alcanzó para que hostapd levantara el
+  AP de forma estable.
+- **Confirmado con un reinicio completo de la Pi: ahí sí funcionó.** En el boot, NetworkManager lee
+  el `conf.d` antes de intentar conectar nada, así que nunca compite con hostapd por la radio. La
+  red **"EcoSort" apareció**, la notebook se conectó con la passphrase, y **el acceso por SSH a
+  `192.168.20.1` funcionó correctamente**. Con esto, el modo AP queda validado de punta a punta
+  contra la Pi real, incluyendo que sobrevive un reinicio — ya no es solo diseño en Ansible.
+- Pendiente menor detectado al probarlo: con la notebook conectada a la red del AP, el dashboard
+  (`host/`, corre en la notebook/host externo, no en la Pi) no mostraba nada en `localhost:8080`
+  — esperable, no es un bug del modo AP: el adapter/dashboard seguía apuntando al broker de la red
+  vieja (`192.168.0.167`), no al de la red del AP (`192.168.20.1`). Para usar el dashboard estando
+  en modo AP hace falta reconfigurar esa dirección; no se hizo todavía porque no era parte de lo
+  urgente de hoy (el objetivo era el acceso SSH antes de una mudanza de 2 días sin internet).
+
+### Pendientes
+- Modo Access Point: **validado contra la Pi real, sobrevive un reinicio** (ver arriba). Queda como
+  mejora, no bloqueante: reconfigurar el adapter/dashboard para poder usarlos también apuntando a
+  la red `192.168.20.0/28` cuando la Pi está en modo AP (hoy solo están probados contra la LAN de
+  casa).

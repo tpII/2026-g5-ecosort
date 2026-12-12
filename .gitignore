@@ -26,5 +26,9 @@ entregas-chequeo/
 infra/ansible/inventory/hosts.yml
 infra/ansible/*.retry
 
+# passphrase del modo AP (CLAUDE.md, "nada de credenciales/tokens en el repo") — ver
+# infra/ansible/README.md, "Modo Access Point"
+infra/ansible/group_vars/all/vault.yml
+
 # config real de cada despliegue del host (IP de la Pi, puertos) — ver host/.env.example
 host/.env
