@@ -377,10 +377,10 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   correcto — se copiaron primero a `raspberry/modelo/` para que el `rsync` de la tarea los
   sincronizara; el handler reinició `ecosort_pi` solo). Se hizo backup por `scp` de los archivos
   previos antes de subir los nuevos, por las dudas.
-- **Presentación final: salió bien** (confirmado por el equipo en el momento). No quedó registrado
-  en esta bitácora el detalle fino de qué se probó en vivo durante la demo (si se llegó a probar
-  el rechazo de `ninguno` frente al profesor específicamente) — completar a mano si se quiere ese
-  nivel de detalle.
+- **Presentación final: salió bien.** Durante la demo se probó en vivo, frente al profesor, el
+  rechazo de `ninguno` poniendo una mano frente a la cámara: no abrió ninguna compuerta ni generó
+  un evento — confirmando que el parche de esta madrugada resolvió el problema encontrado en las
+  pruebas previas a la presentación.
 
 ### Pendientes
 - `ninguno` sigue con muy pocas fotos (8) — suficiente para el parche puntual de hoy, lejos de la
