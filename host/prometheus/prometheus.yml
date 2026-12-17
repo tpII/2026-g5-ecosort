@@ -1,0 +1,17 @@
+# Config de Prometheus para EcoSort (ADR 0005/0007, CLAUDE.md decisión 6): salud del
+# dispositivo (CPU, RAM, temperatura, si sigue vivo), separado del dato de negocio que ya
+# cubre schema/eventos.sql vía el adapter.
+#
+# El target es fijo (no hay variable de entorno acá, Prometheus no la sustituye solo): si tu
+# Pi no está en 192.168.20.1 (el diseño con modo Access Point), editá el target de abajo a
+# mano, igual que docker-compose.yml con ECOSORT_BROKER/ECOSORT_VIDEO.
+
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: ecosort-pi
+    static_configs:
+      - targets: ["192.168.20.1:9100"]
+        labels:
+          dispositivo_id: ecosort-01

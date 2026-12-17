@@ -339,16 +339,16 @@ internet de por medio. El modo Access Point es distinto: **la Pi crea su propia 
 (sin salida a internet) y la notebook se conecta directo a ella — así el sistema no depende de que
 haya una red externa disponible, ni de que los dos estén en la misma LAN de un tercero.
 
-**Nada del resto del sistema cambia.** MQTT, `host/adapter/`, `host/dashboard/` y, a futuro,
-Prometheus/`node_exporter`, siguen funcionando exactamente igual — todo viaja por IP, y a ese nivel
+**Nada del resto del sistema cambia.** MQTT, `host/adapter/`, `host/dashboard/` y
+Prometheus/`node_exporter` (sección 12) siguen funcionando exactamente igual — todo viaja por IP, y a ese nivel
 da lo mismo si la red es la de tu casa o la que arma la propia Pi. Lo único que cambia es:
 
 - la IP de la Pi pasa a ser **fija, `192.168.20.1`** (en vez de la que le asigne el router de turno), y
 - la notebook tiene que estar conectada a la red WiFi **"EcoSort"**, no a la de internet.
 
 Eso significa, en la práctica: `ECOSORT_BROKER=192.168.20.1 docker compose up -d --build` en vez de
-la IP que tuviera la Pi ese día (paso 10), y lo mismo el día de mañana con el *target* de Prometheus
-(`http://192.168.20.1:9100/metrics`) — ningún otro cambio en `host/`.
+la IP que tuviera la Pi ese día (paso 10), y lo mismo con el *target* de Prometheus en
+`host/prometheus/prometheus.yml` (paso 12) — ningún otro cambio en `host/`.
 
 ### Probado el 2026-12-06 — advertencia importante antes de tocar esto
 
@@ -430,7 +430,7 @@ Un reinicio de la Pi también alcanza: nada de este procedimiento quedó persist
 `hostapd.conf` (que no se usa solo, no hay servicio habilitado) — al reiniciar, NetworkManager
 retoma `wlan0` y reconecta solo a la red de siempre.
 
-### Persistencia: empaquetada en Ansible, falta correrla contra la Pi real
+### Persistencia: empaquetada en Ansible, validada contra la Pi real
 
 Lo de arriba es manual, pensado para probar que el diseño funciona (y funciona). La parte de
 dejarlo persistente — unidades `systemd` propias (`ecosort-ap-netif.service`,
@@ -440,9 +440,32 @@ desde el arranque y levantan `hostapd`/`dnsmasq` solas — ya está escrita en
 Queda detrás de `ecosort_ap_enabled: false` a propósito, porque implica más superficie de riesgo
 (si algo queda mal escrito, la Pi puede arrancar sin red en absoluto) — se activa a mano con
 `-e ecosort_ap_enabled=true` cuando se la quiera correr. Las plantillas tienen tests
-(`infra/ansible/tests/test_modo_ap_templates.py`), pero **todavía no se corrió contra la Pi
-real** — eso se valida a mano y se registra en `BITACORA.md`, igual que el resto de lo que
-depende de hardware.
+(`infra/ansible/tests/test_modo_ap_templates.py`), y **ya se corrió contra la Pi real, sobreviviendo
+un reinicio** (ver `BITACORA.md`, Semana 14) — con un detalle a tener en cuenta: esta Pi no soporta
+AP+STA concurrente, así que si `wlan0` ya estaba conectado a otra red como estación antes de correr
+la receta, hace falta un reinicio completo (no alcanza con reiniciar NetworkManager en caliente)
+para que el AP levante limpio.
+
+---
+
+## 12. node_exporter + Prometheus (salud del dispositivo, opcional)
+
+Separado del dato de negocio (`schema/eventos.sql`): CPU, RAM, temperatura, y si la Pi sigue viva.
+CLAUDE.md, decisión 6, y ADR 0005/0006/0007 ya lo preveían; automatizado en
+`infra/ansible/tasks/node_exporter.yml`.
+
+**En la Pi** (vía Ansible, `--tags node_exporter` o en una corrida normal del playbook): instala
+`node_exporter` como binario estático + unidad `systemd` propia (mismo criterio que Mosquitto y
+`ecosort_pi.py` — nada de Docker en la Pi, ver ADR 0006), escuchando en `:9100`.
+
+**En el host** (`host/docker-compose.yml`): un tercer servicio, `prom/prometheus`, que scrapea
+`http://192.168.20.1:9100/metrics` cada 15s (config fija en `host/prometheus/prometheus.yml` — no
+hay variable de entorno acá, Prometheus no la sustituye solo; si tu Pi no está en esa IP, editar el
+archivo a mano). Abrir `http://localhost:9090` para la UI propia de Prometheus.
+
+**Sin Grafana** (ADR 0005): es secundario al dashboard de negocio, la UI propia de Prometheus
+alcanza para ver las métricas. Integrarlo como segundo datasource *dentro* del dashboard propio
+(la visión completa de la ADR 0005) queda pendiente — hoy son dos paneles separados.
 
 ---
 

@@ -30,3 +30,8 @@ ecosort_ap_dhcp_range: "192.168.20.2,192.168.20.14,255.255.255.240,24h"
 # ecosort_ap_passphrase NO va acá (ni en ningún archivo commiteado — CLAUDE.md, "nada de
 # credenciales/tokens en el repo"): pasarla con -e ecosort_ap_passphrase=... o un
 # group_vars/all/vault.yml propio (gitignored, por ejemplo con ansible-vault).
+
+# node_exporter (tasks/node_exporter.yml): métricas del dispositivo para Prometheus
+# (CLAUDE.md, decisión 6). Pin de versión por reproducibilidad — confirmado que existe el
+# asset linux-arm64 en https://github.com/prometheus/node_exporter/releases.
+node_exporter_version: "1.10.2"

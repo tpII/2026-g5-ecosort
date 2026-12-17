@@ -1,6 +1,7 @@
 # ADR 0007 — Servicios en el host: Docker Compose
 
-**Estado:** Aceptado.
+**Estado:** Aceptado. **Nota (17/12/2026):** Prometheus ya se sumó como tercer servicio del
+compose (ver ADR 0005).
 
 ## Contexto
 

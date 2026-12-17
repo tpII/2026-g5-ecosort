@@ -9,7 +9,7 @@ Este archivo es a la vez `CLAUDE.md` y `AGENTS.md` (un *symlink* al otro, mismo 
 ## Qué es, en una frase por capa
 
 - **Edge (Raspberry Pi 3):** cámara → inferencia (TFLite) → decide clase → aciona el servo de la compuerta correspondiente → publica el evento por MQTT. Corre (o debería correr) en modo Access Point propio, red `192.168.20.0/28` (Pi en `.1`, host en `.2`) — **hoy el modo AP todavía no está armado**, se prueba compartiendo una red con internet (ver `docs/guia-instalacion-raspberry.md`, "Limitaciones conocidas").
-- **Host externo (misma LAN):** adaptador MQTT→SQLite (único INSERT real) + dashboard propio (servidor HTTP propio en stdlib de Python, sin framework, + Chart.js para los gráficos — **no Grafana**, ver ADR 0005). Prometheus/`node_exporter` para la salud del dispositivo está **diseñado pero no implementado**: es el objetivo secundario/stretch, no algo que ya corra.
+- **Host externo (misma LAN):** adaptador MQTT→SQLite (único INSERT real) + dashboard propio (servidor HTTP propio en stdlib de Python, sin framework, + Chart.js para los gráficos — **no Grafana**, ver ADR 0005). Prometheus/`node_exporter` para la salud del dispositivo ya está implementado (`infra/ansible/tasks/node_exporter.yml`, tercer servicio en `host/docker-compose.yml`) — sigue siendo secundario al dashboard de negocio, sin Grafana (ADR 0005), y como panel separado (`:9090`), no integrado dentro del dashboard propio.
 - **Contrato entre ambos:** MQTT (transporte, tópicos `ecosort/<dispositivo_id>/eventos` y `/vivo` y `/estado`) + tabla SQLite `eventos` (persistencia, WAL mode). Cualquiera de las 3 áreas puede desarrollar y testear publicando eventos MQTT fake sin depender de que las otras estén listas (`raspberry/ecosort_mqtt.py` corrido directo publica eventos falsos).
 
 El schema completo y canónico vive en `schema/eventos.sql` — **no lo copies inline acá** (ya duplicarlo fue la causa de que este bloque quedara desactualizado una vez; mejor un puntero que se rompe visiblemente a uno que miente calladamente). Campos clave: `clase` (la que se publica, puede quedar forzada a `organico` — ADR 0002), `clase_modelo` (lo que vio el modelo de verdad), `compuerta`, `accionado` (si el servo se movió en serio), `motivo` (solo si es incierto), métricas (`confianza`, `latencia_ms`) y trazabilidad (`evento_id`, `schema_version`, `ts_dispositivo`/`ts_recepcion`). Semántica completa en `docs/contrato-mqtt.md`.
@@ -44,7 +44,7 @@ Cambios a este schema requieren acuerdo de los 3 integrantes — rompe a los otr
   - manejo de baja confianza, deriva a orgánico, trade-off de contaminación cruzada documentado (**hecho**, ver `PARAMETROS` en `ecosort_pi.py` y `BITACORA.md`);
   - todo corriendo como servicio `systemd` con reinicio automático (**hecho**, vía Ansible + ADR 0006);
   - documentación a nivel "maqueta replicable", BOM + wiring + montaje (**parcial** — falta actualizar el BOM y fotos del montaje final).
-- **Fuera de alcance salvo que sobre tiempo:** Coral accelerator, Grafana, Prometheus/alerting activo, soporte multi-dispositivo real (N Pis), entrenamiento desde cero.
+- **Fuera de alcance salvo que sobre tiempo:** Coral accelerator, Grafana, alerting activo de Prometheus (las métricas en sí ya corren — ver más arriba), integrar Prometheus como datasource dentro del dashboard propio, soporte multi-dispositivo real (N Pis), entrenamiento desde cero.
 
 ## Estructura del repo
 
