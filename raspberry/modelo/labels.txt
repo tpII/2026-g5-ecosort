@@ -1,6 +1,7 @@
 cardboard
 glass
 metal
+ninguno
 paper
 plastic
 trash
