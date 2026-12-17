@@ -336,15 +336,58 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   red **"EcoSort" apareció**, la notebook se conectó con la passphrase, y **el acceso por SSH a
   `192.168.20.1` funcionó correctamente**. Con esto, el modo AP queda validado de punta a punta
   contra la Pi real, incluyendo que sobrevive un reinicio — ya no es solo diseño en Ansible.
-- Pendiente menor detectado al probarlo: con la notebook conectada a la red del AP, el dashboard
-  (`host/`, corre en la notebook/host externo, no en la Pi) no mostraba nada en `localhost:8080`
-  — esperable, no es un bug del modo AP: el adapter/dashboard seguía apuntando al broker de la red
-  vieja (`192.168.0.167`), no al de la red del AP (`192.168.20.1`). Para usar el dashboard estando
-  en modo AP hace falta reconfigurar esa dirección; no se hizo todavía porque no era parte de lo
-  urgente de hoy (el objetivo era el acceso SSH antes de una mudanza de 2 días sin internet).
+- Al probarlo, con la notebook conectada a la red del AP, el dashboard (`host/`, corre en la
+  notebook/host externo, no en la Pi) no mostraba nada en `localhost:8080`. Revisando el código
+  (no hubo que cambiar nada): `host/docker-compose.yml` y `host/.env.example` **ya apuntan a
+  `192.168.20.1` por defecto desde que se escribieron** (así estaba pensado desde el principio, ver
+  comentario en `.env.example`), y no hay ningún `.env` local pisando esa dirección. La pantalla
+  vacía fue por otra razón: sin cámara conectada, `ecosort_pi.py` hace `SystemExit` al no poder
+  abrir `/dev/video0` y el servicio queda reiniciándose en loop (`Restart=on-failure`) sin publicar
+  nunca el heartbeat `/vivo` — eso es lo que el dashboard muestra como "desconectado", no un
+  problema de red ni de configuración.
 
 ### Pendientes
-- Modo Access Point: **validado contra la Pi real, sobrevive un reinicio** (ver arriba). Queda como
-  mejora, no bloqueante: reconfigurar el adapter/dashboard para poder usarlos también apuntando a
-  la red `192.168.20.0/28` cuando la Pi está en modo AP (hoy solo están probados contra la LAN de
-  casa).
+- Modo Access Point: **validado contra la Pi real, sobrevive un reinicio** (ver arriba). El
+  adapter/dashboard no necesitan reconfigurarse: ya apuntan a `192.168.20.1` por diseño. Lo único
+  que falta es la prueba end-to-end con la cámara conectada (todavía no se vio el dashboard
+  mostrando datos reales estando en modo AP).
+
+## [2026-12-17] - Semana 15 (día de la presentación final: `ninguno`, reclasificación del dataset y reentrenamiento)
+
+### Avances del proyecto
+- **Probando el sistema en vivo la madrugada de la presentación, una mano frente a cámara se
+  clasificó como `plastico` con confianza alta** — el escenario que la ADR 0009 ya preveía desde
+  septiembre (la clase `ninguno` nunca había tenido ni una foto propia). Se sacaron 8 fotos
+  propias (mano en varios ángulos/poses, celular de frente y de atrás) y se cargaron en
+  `vision/data/trashnet/ninguno/` (carpeta nueva).
+- **Se detectó y corrigió ruido de etiquetado real en el dataset público TrashNet**: su clase
+  `trash` mezclaba materiales (bastante de lo que contenía era en los hechos papel/servilleta
+  arrugada, no basura mixta). Se revisaron a mano las 137 imágenes originales de `trash/` (sin
+  tocar las 10 `demo_envoltorio_*.jpg` propias de la ronda 2) y se reclasificaron **35 a `paper/`**
+  vía `git mv` (historial preservado); 5 quedaron marcadas como ambiguas (envoltorios
+  papel+aluminio, material compuesto) sin mover, a criterio de quien las revise después.
+- **Reentrenado con `--head-epochs 15 --finetune-epochs 15`** (el default del proyecto, no el 8+8
+  de apuro de la vuelta anterior) sobre el dataset actualizado. Resultado (test set, 406 imágenes):
+  **accuracy global 82,7% -> 87,2%**. Mejoras notables: `trash` 0,487 -> 0,667 de precisión
+  (quedó más "limpia" al sacarle el papel mal etiquetado), `paper` y `plastic` subieron bastante en
+  recall. `ninguno` dio 1.0/1.0 sobre una sola muestra de test — señal débil por el tamaño chico de
+  la clase, no una garantía real de generalización.
+- **Desplegado a la Pi real vía `ansible-playbook pi.yml --tags despliegue`** (los archivos nuevos
+  — `ecosort_int8.tflite`, `ecosort_fp32.tflite`, `labels.txt` con las 7 clases en el orden
+  correcto — se copiaron primero a `raspberry/modelo/` para que el `rsync` de la tarea los
+  sincronizara; el handler reinició `ecosort_pi` solo). Se hizo backup por `scp` de los archivos
+  previos antes de subir los nuevos, por las dudas.
+- **Presentación final: salió bien** (confirmado por el equipo en el momento). No quedó registrado
+  en esta bitácora el detalle fino de qué se probó en vivo durante la demo (si se llegó a probar
+  el rechazo de `ninguno` frente al profesor específicamente) — completar a mano si se quiere ese
+  nivel de detalle.
+
+### Pendientes
+- `ninguno` sigue con muy pocas fotos (8) — suficiente para el parche puntual de hoy, lejos de la
+  recolección sistemática (~400-600) que señala `vision/README.md`.
+- Las 5 imágenes ambiguas de `trash/` (envoltorios papel+aluminio, material compuesto) quedan sin
+  decidir — revisar con más tiempo, no es urgente.
+- `docs/validacion.md` todavía describe la vuelta de entrenamiento anterior (82,7%, sin
+  `ninguno`) — actualizarlo con estos números y la metodología de la reclasificación cuando haya
+  tiempo, no se tocó hoy para no demorar el deploy antes de la presentación.
+- Servos: sigue sin resolverse (ver Semana 12/13) — la entrega final quedó con LEDs.
