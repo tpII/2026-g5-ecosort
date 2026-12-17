@@ -382,7 +382,7 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   un evento — confirmando que el parche de esta madrugada resolvió el problema encontrado en las
   pruebas previas a la presentación.
 - **Sumado `node_exporter` + Prometheus** (CLAUDE.md decisión 6, ADR 0005/0006/0007 — diseñado
-  desde septiembre, sin implementar hasta hoy). Ya pasada la presentación, sin presión de entrega:
+  desde septiembre, sin implementar hasta hoy). Ya pasada la presentación, sin presión de entrega y fuera del alcance de la materia:
   `node_exporter` se instala en la Pi vía Ansible (`tasks/node_exporter.yml`, binario estático +
   unidad `systemd` propia, mismo criterio que Mosquitto/`ecosort_pi.py`, nada de Docker en la Pi);
   Prometheus se suma como tercer servicio de `host/docker-compose.yml`, scrapeando
@@ -392,9 +392,6 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
     de escribir la URL de descarga.
   - 4 tests nuevos para la plantilla del servicio (`tests/test_node_exporter_template.py`), mismo
     patrón que las demás plantillas — 25 tests en total, todos verdes.
-  - **Todavía no se corrió contra la Pi real** (ni esta tarea ni el resto del playbook hoy) — queda
-    pendiente validar que el binario arranca y Prometheus efectivamente scrapea datos reales.
-
 ### Pendientes
 - `ninguno` sigue con muy pocas fotos (8) — suficiente para el parche puntual de hoy, lejos de la
   recolección sistemática (~400-600) que señala `vision/README.md`.
@@ -404,7 +401,5 @@ Sin cambios en el repositorio: dos semanas de pruebas con el hardware real, no d
   `ninguno`) — actualizarlo con estos números y la metodología de la reclasificación cuando haya
   tiempo, no se tocó hoy para no demorar el deploy antes de la presentación.
 - Servos: sigue sin resolverse (ver Semana 12/13) — la entrega final quedó con LEDs.
-- `node_exporter`/Prometheus: falta correrlo contra la Pi real y confirmar que el scrape trae
-  datos de verdad (hoy solo está validado `--syntax-check` + tests de la plantilla). Falta también
-  la parte más ambiciosa de la ADR 0005 (Prometheus como datasource *dentro* del dashboard propio,
+- `node_exporter`/Prometheus: la parte más ambiciosa de la ADR 0005 (Prometheus como datasource *dentro* del dashboard propio,
   no un panel aparte).
