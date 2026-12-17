@@ -1,0 +1,54 @@
+---
+# docs/guia-instalacion-raspberry.md, paso 12: node_exporter (métricas del dispositivo).
+# CLAUDE.md, decisión 6: salud del dispositivo (CPU, RAM, temperatura, si sigue vivo) además
+# del dato de negocio que ya cubre schema/eventos.sql — la Pi corre 24/7 con recursos acotados,
+# tiene sentido poder verla sin entrar por SSH.
+#
+# ADR 0006: binario estático + unit mínima, el caso de libro para no containerizar (igual que
+# Mosquitto y ecosort_pi.py, nada de Docker en la Pi).
+
+- name: Crear usuario de sistema para node_exporter (sin login, sin home)
+  become: true
+  ansible.builtin.user:
+    name: node_exporter
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Descargar y descomprimir node_exporter {{ node_exporter_version }} (linux-arm64)
+  become: true
+  ansible.builtin.unarchive:
+    src: "https://github.com/prometheus/node_exporter/releases/download/\
+      v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-arm64.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: "/tmp/node_exporter-{{ node_exporter_version }}.linux-arm64/node_exporter"
+
+- name: Instalar el binario en /usr/local/bin
+  become: true
+  ansible.builtin.copy:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-arm64/node_exporter"
+    dest: /usr/local/bin/node_exporter
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+  notify: reiniciar node_exporter
+
+- name: Instalar la unidad systemd de node_exporter
+  become: true
+  ansible.builtin.template:
+    src: templates/node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reiniciar node_exporter
+
+- name: Habilitar y arrancar node_exporter
+  become: true
+  ansible.builtin.systemd:
+    name: node_exporter
+    enabled: true
+    daemon_reload: true
+    state: started

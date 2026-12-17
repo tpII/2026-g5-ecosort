@@ -8,6 +8,7 @@
 #   5  entorno virtual de Python + TensorFlow Lite (ai-edge-litert)
 #   7  copiar raspberry/ y schema/
 #   10 el servicio systemd de ecosort_pi.py — reemplaza al `nohup ... &` manual (ADR 0006)
+#   12 node_exporter (métricas del dispositivo, CLAUDE.md decisión 6)
 #
 # Sigue siendo manual, y por qué:
 #   1  SSH: es cómo Ansible llega a la Pi. Solo hace falta el inventario (inventory/hosts.example.yml).
@@ -50,6 +51,10 @@
       ansible.builtin.import_tasks: tasks/servicio.yml
       tags: [servicio]
 
+    - name: node_exporter (paso 12)
+      ansible.builtin.import_tasks: tasks/node_exporter.yml
+      tags: [node_exporter]
+
     - name: Medir rendimiento del modelo (paso 8, opcional)
       ansible.builtin.import_tasks: tasks/verificar.yml
       tags: [never, verificar]
@@ -90,5 +95,12 @@
       become: true
       ansible.builtin.systemd:
         name: ecosort-ap-dnsmasq
+        state: restarted
+        daemon_reload: true
+
+    - name: reiniciar node_exporter
+      become: true
+      ansible.builtin.systemd:
+        name: node_exporter
         state: restarted
         daemon_reload: true

@@ -46,6 +46,7 @@ cp .env.example .env
 | `ECOSORT_BROKER` | IP de la Pi (Mosquitto corre ahí) | `192.168.20.1` |
 | `ECOSORT_VIDEO` | De dónde sirve el video `ecosort_pi.py --video` (la Pi, no este host) | `http://192.168.20.1:8000/stream` |
 | `DASHBOARD_PORT` | Puerto del panel en este host | `8080` |
+| `PROMETHEUS_PORT` | Puerto de la UI de Prometheus (salud del dispositivo) | `9090` |
 | `MQTT_PORT` | Solo para `docker-compose.dev.yml` (el broker local) | `1883` |
 
 `.env` es de cada despliegue, no del repo (gitignored) — `.env.example` sí se versiona, como
@@ -64,7 +65,11 @@ docker compose down             # frena todo; los datos quedan (volumen eventos-
 docker compose down -v          # ...y BORRA los datos
 ```
 
-Abrir `http://localhost:8080` (o el `DASHBOARD_PORT` que hayas puesto en `.env`).
+Abrir `http://localhost:8080` (o el `DASHBOARD_PORT` que hayas puesto en `.env`) para el dato de
+negocio, y `http://localhost:9090` para la UI de Prometheus (salud del dispositivo: CPU, RAM,
+temperatura, si la Pi sigue viva) — scrapea `node_exporter` en la Pi cada 15s
+(`host/prometheus/prometheus.yml`). Sin Grafana (ADR 0005): la UI propia de Prometheus alcanza
+para esto, que es secundario al dashboard de negocio.
 
 **Sin la Pi** (para trabajar en el dashboard, el adapter o el contrato):
 
@@ -182,8 +187,6 @@ python -m unittest discover -s schema/tests -v
 
 ## Pendiente
 
-- Prometheus como tercer servicio del compose, cuando exista `node_exporter`
-  en la Pi (ADR 0005) — hoy `/api/resumen` solo devuelve el dato de negocio.
 - `dashboard/backend/` sigue sirviendo con `http.server` puro, no Flask —
   la ADR 0005 dejó el framework como "a definir".
 - El job de CI de Docker (`host`) mira solo `host/**`: un cambio en `schema/` (que las
